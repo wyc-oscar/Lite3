@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from gauge_detector import detect_gauge
+from gauge_detector import detect_gauge, read_image
 
 
 def synthetic_gauge(angle):
@@ -49,6 +49,7 @@ class GaugeTests(unittest.TestCase):
         cv2.circle(image, (100, 100), 40, (25, 25, 25), 2, cv2.LINE_AA)
         self.assertEqual(detect_gauge(image)["status"], "no_gauge")
 
+    @unittest.skipUnless((Path(__file__).parent / "dataset54").is_dir(), "需要本地 dataset54 样本")
     def test_dataset54(self):
         # 手工目视分区与大致方向，仅作同一批图的回归检查。
         expected = [("low", 140), ("low", 140), ("normal", 295),
@@ -57,7 +58,7 @@ class GaugeTests(unittest.TestCase):
             for camera in ("arm", "wide", "d435i"):
                 path = Path(__file__).parent / "dataset54" / f"s{i:02}_a000_{camera}.jpg"
                 with self.subTest(file=path.name):
-                    result = detect_gauge(cv2.imread(str(path)))
+                    result = detect_gauge(read_image(path))
                     # 这批 D435i 图片只拍到地面，可作为无仪表的对照样本。
                     if camera == "d435i":
                         self.assertEqual(result["status"], "no_gauge")

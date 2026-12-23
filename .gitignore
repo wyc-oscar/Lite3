@@ -1,0 +1,22 @@
+# Python 本地环境与缓存
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+
+# 现场数据、工作姿态和本地输出
+/dataset54/
+/meter_photos/
+/gauge_results/
+/live_results/
+/demo_input/
+/arm_work_pose.json
+/arm_photo_pose.json
+
+# 本地配置与交接包
+.vscode/
+.idea/
+*.zip
+*.log

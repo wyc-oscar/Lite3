@@ -15,15 +15,16 @@ if CAMERA_PROTOCOL_VERSION == "2":
 else:
     from lite3.sdk._preview import CameraClient
 
-from gauge_detector import annotate, detect_gauge
+from gauge_detector import annotate, detect_gauge, write_image
 
 
 def summarize(rows, elapsed):
     # 检出率的分母只包含新帧。无表盘的帧仍计入分母，以反映目标丢失。
     frames = [row for row in rows if row["status"] != "duplicate"]
     angles = [row["angle_deg"] for row in frames if row["angle_deg"] is not None]
+    rate = len(frames) / elapsed if elapsed > 0 else 0.0
     lines = [f"耗时 {elapsed:.2f} s，读取 {len(rows)} 次，重复帧 {len(rows)-len(frames)} 次",
-             f"去重后 {len(frames)} 帧，处理速率 {len(frames)/elapsed:.2f} 帧/s"]
+             f"去重后 {len(frames)} 帧，处理速率 {rate:.2f} 帧/s"]
     if frames:
         n = len(frames)
         states = [r["status"] for r in frames]
@@ -100,8 +101,7 @@ def check_cameras(camera, out, stop=None):
                 depth = frame.depth
                 # 深度为小端 16 位无符号整数。零表示无测量值，有效值乘 depth.scale 得到米。
                 values = np.frombuffer(depth.data, dtype="<u2").reshape(depth.height, depth.width)
-                if not cv2.imwrite(str(out / "depth_raw.png"), values):
-                    raise OSError("深度图保存失败")
+                write_image(out / "depth_raw.png", values)
                 info += f" 非零深度占比 {np.mean(values > 0):.1%}，比例 {depth.scale} m/单位"
                 if not values.any():
                     raise ValueError("深度全为零")
@@ -145,8 +145,7 @@ def run(camera, kind, seconds, out, show):
                     # 首帧和状态改变时保存标注图，每次读取的记录都写入 CSV。
                     if result["status"] != last_status:
                         print(row, flush=True)
-                        if not cv2.imwrite(str(out / f"{len(rows):05}_{row['status']}.jpg"), marked):
-                            raise OSError("标注图写入失败")
+                        write_image(out / f"{len(rows):05}_{row['status']}.jpg", marked)
                         last_status = result["status"]
                     if show:
                         cv2.imshow("Lite3 gauge | q: quit", marked)

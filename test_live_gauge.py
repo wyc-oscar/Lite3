@@ -6,13 +6,13 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-import cv2
 import numpy as np
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from lite3.sdk import CameraFrame, DepthFrame, CAMERA_PROTOCOL_HEADER, CAMERA_PROTOCOL_VERSION
 
+from gauge_detector import read_image
 from live_gauge import CameraClient, check_cameras, run, summarize
 
 
@@ -22,6 +22,7 @@ class LiveTests(unittest.TestCase):
         rows = [dict(status="high", angle_deg=a, needs_review=False) for a in (359, 1)]
         self.assertIn("P95 1.00°", summarize(rows, 1))
 
+    @unittest.skipUnless((Path(__file__).parent / "dataset54").is_dir(), "需要本地 dataset54 样本")
     def test_camera_replay(self):
         paths = Path(__file__).parent / "dataset54"
         images = iter((paths / f"s0{i}_a000_arm.jpg").read_bytes() for i in (3, 3, 4))
@@ -64,11 +65,12 @@ class LiveTests(unittest.TestCase):
                 self.assertEqual(rows[0]["sequence"], "1" if CAMERA_PROTOCOL_VERSION == "3" else "")
                 self.assertEqual([r["status"] for r in rows],
                                  ["normal", "duplicate", "high"])
-            self.assertIn("采集中断", (Path(tmp) / "summary.txt").read_text())
+            self.assertIn("采集中断", (Path(tmp) / "summary.txt").read_text(encoding="utf-8"))
 
+    @unittest.skipUnless((Path(__file__).parent / "dataset54").is_dir(), "需要本地 dataset54 样本")
     def test_three_sources(self):
         data = Path(__file__).parent / "dataset54"
-        raw = cv2.imread(str(data / "s01_a000_d435i_depth.png"), -1)
+        raw = read_image(data / "s01_a000_d435i_depth.png", -1)
         depth = DepthFrame(raw.tobytes(), raw.shape[1], raw.shape[0], 0.001)
         frames = []
         # 用两次实拍模拟画面更新。深度图保存后逐像素比对原始数据。
@@ -82,7 +84,7 @@ class LiveTests(unittest.TestCase):
         camera.get_frame.side_effect = frames
         with tempfile.TemporaryDirectory() as tmp, patch("live_gauge.time.sleep"):
             self.assertTrue(check_cameras(camera, Path(tmp)))
-            saved = cv2.imread(str(Path(tmp) / "depth_raw.png"), -1)
+            saved = read_image(Path(tmp) / "depth_raw.png", -1)
             np.testing.assert_array_equal(raw, saved)
             self.assertEqual(len(list(Path(tmp).glob("*.jpg"))), 3)
 
@@ -94,4 +96,4 @@ class LiveTests(unittest.TestCase):
                                                     age_s=2, max_age_s=2)
         with tempfile.TemporaryDirectory() as tmp:
             self.assertFalse(run(camera, "arm", 1, Path(tmp), False))
-            self.assertIn("过期", (Path(tmp) / "summary.txt").read_text())
+            self.assertIn("过期", (Path(tmp) / "summary.txt").read_text(encoding="utf-8"))

@@ -147,6 +147,18 @@ def annotate(image, result):
     return out
 
 
+def read_image(path, flags=cv2.IMREAD_COLOR):
+    # 让 pathlib 处理文件名，避免 Windows 上 OpenCV 无法打开含中文的路径。
+    return cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), flags)
+
+
+def write_image(path, image):
+    ok, data = cv2.imencode(path.suffix, image)
+    if not ok:
+        raise OSError(f"无法编码 {path}")
+    path.write_bytes(data.tobytes())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?", default=Path("dataset54"))
@@ -161,13 +173,12 @@ def main():
                                     "angle_deg", "x", "y", "radius"])
         writer.writeheader()
         for path in files:
-            image = cv2.imread(str(path))
+            image = read_image(path)
             if image is None:
                 raise ValueError(f"无法读取 {path}")
             result = detect_gauge(image)
             output = args.out / (path.stem + "_annotated.png")
-            if not cv2.imwrite(str(output), annotate(image, result)):
-                raise OSError(f"无法保存 {output}")
+            write_image(output, annotate(image, result))
             writer.writerow(dict(file=path.name, **result))
             print(path.name, result["status"], result["zone"], result["angle_deg"],
                   "REVIEW" if result["needs_review"] else "")
