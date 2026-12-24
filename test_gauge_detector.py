@@ -43,6 +43,19 @@ class GaugeTests(unittest.TestCase):
             with self.subTest(angle=angle):
                 self.assertTrue(detect_gauge(synthetic_gauge(angle))["needs_review"])
 
+    def test_faint_green_and_red(self):
+        # 现场机械臂画面中，绿色带偏黄，红区部分角度的红绿通道差很小。
+        image = synthetic_gauge(337)
+        for start, end, color in [(135, 225, (155, 185, 183)), (225, 315, (175, 185, 183)),
+                                  (315, 360, (175, 185, 195)), (0, 45, (175, 185, 195))]:
+            cv2.ellipse(image, (100, 100), (32, 32), 0, start, end, color, 5, cv2.LINE_AA)
+        cv2.ellipse(image, (100, 100), (32, 32), 0, 325, 350, (170, 185, 189), 5, cv2.LINE_AA)
+        self.assertEqual(detect_gauge(image)["status"], "high")
+        # 顶部缺失或与左侧同为黄色时，不能仅凭角度给出高读数。
+        for color in [(185, 185, 185), (155, 185, 183)]:
+            cv2.ellipse(image, (100, 100), (32, 32), 0, 225, 315, color, 5, cv2.LINE_AA)
+            self.assertEqual(detect_gauge(image)["status"], "no_gauge")
+
     def test_plain_circle_is_not_a_gauge(self):
         # 只画圆轮廓，验证表盘识别还会检查色带布局。
         image = np.full((200, 200, 3), 235, np.uint8)

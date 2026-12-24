@@ -47,7 +47,7 @@ select_sdk() {
 if [[ ${1:-} == test ]]; then
     for protocol in 15/3 14/2; do
         select_sdk "$protocol"
-        "$py" -B -m unittest -vb test_gauge_detector test_live_gauge test_dog_posture test_hold_gauge test_reset_estop
+        "$py" -B -m unittest -vb test_gauge_detector test_live_gauge test_live_obstacle test_dog_posture test_hold_gauge test_reset_estop
     done
     exit 0
 fi
@@ -100,21 +100,25 @@ protocol=$(detect_protocol)
 select_sdk "$protocol"
 
 while ssh -S "$tmp/master" -O check "$target_host" 2>/dev/null; do
-    printf '\n[%s] 1 姿态查询    2 三路相机自检    3 机械臂相机 60 秒    4 广角 60 秒\n' "$robot"
-    echo '5 站立保持＋三路拍照识别    6 站立保持＋机械臂实时识别（均为真实动作，按 l 趴下）'
-    echo "r 急停复位（仅复位并查询状态，不起立）"
-    echo 's 站立（真实动作）    l 趴下（真实动作）    q 关闭隧道并退出'
+    printf '\n[%s] 1 状态查询    2 进入站立巡检模式（真实动作）\n' "$robot"
+    echo 'm 保存当前机械臂高位（只读采样）    c 相机自检    v 相机预览    r 急停复位    q 退出'
+    echo 'd D435i 三方向测距与避障建议预览（只读）'
     read -r -p '选择 > ' choice || exit 0
-    # 1–4 只读。5、6 和单次姿态动作均由对应脚本再次请求现场确认。
     case "$choice" in
         1) args=(dog_posture.py --status) ;;
-        2) args=(live_gauge.py --check) ;;
-        3) args=(live_gauge.py --camera arm --seconds 60 --show) ;;
-        4) args=(live_gauge.py --camera wide_angle --seconds 60 --show) ;;
-        5|6) args=(hold_gauge.py "$choice") ;;
+        2) args=(hold_gauge.py --robot "$robot") ;;
+        m) args=(hold_gauge.py --robot "$robot" --save-home) ;;
+        c) args=(live_gauge.py --check) ;;
+        d) args=(live_obstacle.py --show) ;;
+        v)
+            read -r -p '预览 60 秒：1 机械臂    2 广角（其他键返回） > ' source_id || exit 0
+            case "$source_id" in
+                1) camera=arm ;;
+                2) camera=wide_angle ;;
+                *) continue ;;
+            esac
+            args=(live_gauge.py --camera "$camera" --seconds 60 --show) ;;
         r) args=(reset_estop.py) ;;
-        s) args=(dog_posture.py --stand) ;;
-        l) args=(dog_posture.py --lie) ;;
         q) exit 0 ;;
         *) continue ;;
     esac

@@ -3,6 +3,7 @@
 import argparse
 import csv
 from datetime import datetime
+import os
 from pathlib import Path
 import time
 
@@ -16,6 +17,11 @@ else:
     from lite3.sdk._preview import CameraClient
 
 from gauge_detector import annotate, detect_gauge
+
+# OpenCV 导入时可能指定不存在的 Qt 字体目录，仅在此时回退到系统字体。
+font_dir = os.environ.get("QT_QPA_FONTDIR")
+if font_dir and not Path(font_dir).is_dir() and Path("/usr/share/fonts/truetype/dejavu").is_dir():
+    os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
 
 
 def summarize(rows, elapsed):
@@ -45,11 +51,15 @@ def summarize(rows, elapsed):
     return "\n".join(lines)
 
 
+class ExpiredFrame(ValueError):
+    """相机已返回数据，但读数已失效。"""
+
+
 def read_frame(camera, kind, timeout):
     frame = camera.get_frame(kind, timeout=timeout)
     # 帧龄由相机服务提供，表示发布后经过的时间，不包含完整的网络和显示延迟。
     if CAMERA_PROTOCOL_VERSION == "3" and frame.age_s >= frame.max_age_s:
-        raise ValueError("相机帧已过期")
+        raise ExpiredFrame("相机帧已过期")
     return frame
 
 

@@ -80,19 +80,29 @@ def read_gauge(image, gray, circle):
     base = sample_rays(image, circle, np.linspace(0.20, 0.54, 12)).mean(axis=(0, 1))
     band = sample_rays(image, circle, np.linspace(0.70, 0.85, 12)).mean(axis=1)
 
-    def zone_at(angle):
-        # 平均目标方向两侧各 7° 的色带，减弱刻度线和单个像素噪声的影响。
-        b, g, r = band[(angle + np.arange(-7, 8)) % 360].mean(axis=0) - base
-        if r - g > 5:
-            return "red"
-        if g - b > 10 and g - b > 2 * (g - r):
-            return "yellow"
-        if g - r > 4 and g - b > 0:
-            return "green"
+    def chroma(angle, width):
+        b, g, r = band[(angle + np.arange(-width, width + 1)) % 360].mean(axis=0) - base
+        return g - b, r - g
+
+    # 在三段色带中部取宽弧。偏黄的浅绿色和黄色都可能 G>B，
+    # 但黄色的 G-B 应明显更大，绿色仍须比红色通道亮。
+    left_gb, left_rg = chroma(180, 22)
+    top_gb, top_rg = chroma(270, 22)
+    _, right_rg = chroma(0, 22)
+    if not (left_gb > max(10, top_gb + 5, -2 * left_rg) and left_rg < 5
+            and top_gb > 3 and top_rg < 0 and right_rg > 5):
         return None
 
-    # 正放样表的左、上、右应依次为黄、绿、红。按这个布局排除普通圆形。
-    if [zone_at(a) for a in (180, 270, 0)] != ["yellow", "green", "red"]:
+    def zone_at(angle):
+        # 指针附近仍取窄弧，保留边界分辨率。正放表盘的左右色区不能互换。
+        gb, rg = chroma(angle, 7)
+        angle %= 360
+        if (angle >= 300 or angle <= 45) and rg > 3:
+            return "red"
+        if 135 <= angle <= 240 and gb > 10 and gb > -2 * rg:
+            return "yellow"
+        if 210 <= angle <= 330 and rg < 0 and gb > 0:
+            return "green"
         return None
 
     angle = find_pointer(gray, circle)
