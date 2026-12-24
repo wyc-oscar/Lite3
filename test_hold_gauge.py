@@ -4,14 +4,18 @@ from contextlib import nullcontext
 import math
 import os
 from pathlib import Path
-import pty
 import tempfile
 from threading import Event
 import time
-import tty
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
+
+if os.name != "posix":
+    raise unittest.SkipTest("站立菜单依赖 POSIX 终端")
+
+import pty
+import tty
 
 from lite3.sdk import ArmStatus, CameraFrame, DepthFrame, DevClientError
 
@@ -376,6 +380,7 @@ class HoldTests(unittest.TestCase):
         self.ctrl.arm.jog.assert_not_called()
         self.assertEqual(self.events, ["stand", "release"])
 
+    @unittest.skipUnless((Path(__file__).parent / "dataset54").is_dir(), "需要本地 dataset54 样本")
     def test_live_replay(self):
         # 回放真实样本，确认状态变化后保存两张标注图。
         data = Path(__file__).parent / "dataset54"

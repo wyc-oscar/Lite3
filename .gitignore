@@ -22,3 +22,15 @@ __pycache__/
 
 /lite3_stand_walk.py
 /collect_gauge_data.py
+.venv*/
+venv/
+*.py[cod]
+/meter_photos/
+/demo_input/
+/arm_work_pose.json
+/arm_photo_pose.json
+# 本地配置与交接包
+.vscode/
+.idea/
+*.zip
+*.log
