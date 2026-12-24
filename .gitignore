@@ -1,0 +1,24 @@
+# Local Python environments and caches
+/.venv-lite3*/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+
+# Captured data and detection outputs
+/dataset54/
+/gauge_results/
+/live_results/
+
+# Separate Git checkout
+/lite3-camera-server/
+
+# Local field notes
+/现场测试.md
+
+/lite3_stand_walk.py
+/collect_gauge_data.py
